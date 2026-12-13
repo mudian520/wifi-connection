@@ -66,13 +66,17 @@
       .filter((label) => !ADMIN_PREFIX.test(line.slice(0, label.start)));
   }
 
-  function parseWifiText(text) {
-    const lines = text
+  const toLines = (text) =>
+    text
       .normalize("NFKC")
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean);
-    const result = { ssid: [], password: [], lines: [...new Set(lines)] };
+
+  // texts: 同じ画像を読み取った結果の一覧
+  function parseWifiText(...texts) {
+    const pages = texts.map(toLines);
+    const result = { ssid: [], password: [], lines: [...new Set(pages.flat())] };
 
     const add = (type, raw, band) => {
       const value = finishValue(type, raw);
@@ -81,7 +85,7 @@
       }
     };
 
-    lines.forEach((line, index) => {
+    const readLine = (line, index, lines) => {
       const labels = findLabels(line);
       const band = line.match(BAND_PATTERN)?.[1];
 
@@ -96,7 +100,8 @@
         }
         add(label.type, value, band ? `${band}GHz` : "");
       });
-    });
+    };
+    pages.forEach((lines) => lines.forEach(readLine));
 
     // 半角英数字・記号だけの候補を先頭にする
     const isUnusual = ({ value }) => Number(!/^[ -~]+$/.test(value));
