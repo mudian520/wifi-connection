@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>かんたんwifi接続</title>
+  <meta name="description" content="写真からWi-Fi名とパスワードを読み取り、接続を手伝うWebアプリ">
+  <meta name="theme-color" content="#0a8cff">
+
+  <link rel="icon" href="images/favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="images/icon-192.png" alt="" width="48" height="48">
+    <h1>かんたんwifi接続</h1>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. 画像を読み込む</h2>
+      <div class="row">
+        <label class="button primary">
+          カメラで撮影
+          <input id="camera-input" type="file" accept="image/*" capture="environment">
+        </label>
+        <label class="button">
+          写真から選ぶ
+          <input id="library-input" type="file" accept="image/*">
+        </label>
+      </div>
+      <p class="note">画像は端末内で処理され、外部に送信されません。</p>
+
+      <div id="preview-area" hidden>
+        <p class="note">うまく読めない時は、文字の部分を指でなぞって囲んでください。</p>
+        <div id="preview-wrap">
+          <canvas id="preview"></canvas>
+          <div id="selection" hidden></div>
+        </div>
+        <div class="row">
+          <button id="rescan-button" type="button" class="button primary" disabled>囲んだ範囲を読み取る</button>
+          <button id="rotate-button" type="button" class="button">90°回転</button>
+        </div>
+      </div>
+
+      <div id="progress-area" hidden>
+        <progress id="progress" max="1" value="0"></progress>
+        <p id="progress-text" class="note" role="status"></p>
+      </div>
+    </section>
+
+    <section class="card" id="result-card" hidden>
+      <h2>2. 確認してコピー</h2>
+      <p id="result-message" class="message" role="status"></p>
+
+      <label for="ssid">Wi-Fi名（SSID）</label>
+      <div class="field">
+        <input id="ssid" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="button copy" data-copy="ssid">コピー</button>
+      </div>
+      <div id="ssid-candidates" class="chips"></div>
+
+      <label for="password">パスワード</label>
+      <div class="field">
+        <input id="password" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="button copy" data-copy="password">コピー</button>
+      </div>
+      <div id="password-candidates" class="chips"></div>
+
+      <div id="fix-area" hidden>
+        <p class="note">黄色の文字は読み間違えやすい文字です。タップすると切り替わります。</p>
+        <div id="chars" class="chars"></div>
+        <p id="invalid-note" class="note error" hidden>赤枠の文字はパスワードに使われない文字です。入力欄で直してください。</p>
+      </div>
+
+      <details>
+        <summary>読み取った全ての行を見る</summary>
+        <p class="note">行の右のボタンで、入力欄に反映できます。</p>
+        <ul id="lines"></ul>
+      </details>
+    </section>
+
+    <section class="card" id="connect-card" hidden>
+      <h2>3. Wi-Fiに接続する</h2>
+      <label for="security">暗号化方式</label>
+      <select id="security">
+        <option value="WPA">WPA / WPA2 / WPA3（通常はこれ）</option>
+        <option value="WEP">WEP</option>
+        <option value="nopass">パスワードなし</option>
+      </select>
+
+      <h3>方法A：QRコードで接続（入力不要）</h3>
+      <canvas id="qr" role="img" aria-label="Wi-Fi接続用のQRコード"></canvas>
+      <button id="save-qr-button" type="button" class="button primary">QRコードを保存・共有</button>
+      <ol data-os="ios">
+        <li>上のボタンから「画像を保存」を選ぶ</li>
+        <li>「写真」アプリで保存した画像を開く</li>
+        <li>QRコードを長押しして「ネットワークに接続」を選ぶ</li>
+      </ol>
+      <ol data-os="android">
+        <li>上のボタンでQRコードを保存する</li>
+        <li>「Google フォト」で画像を開き「レンズ」をタップする</li>
+        <li>「接続」をタップする</li>
+      </ol>
+      <p class="note">別のスマホからは、この画面のQRコードをカメラで読み取るだけで接続できます。</p>
+
+      <h3>方法B：パスワードを貼り付けて接続</h3>
+      <ol>
+        <li>「パスワードをコピー」をタップする</li>
+        <li data-os="ios">「設定」→「Wi-Fi」を開く</li>
+        <li data-os="android">「設定」→「ネットワークとインターネット」→「インターネット」を開く（機種により名称が異なります）</li>
+        <li>上のWi-Fi名を選び、パスワードを貼り付ける</li>
+      </ol>
+      <button type="button" class="button" data-copy="password">パスワードをコピー</button>
+    </section>
+  </main>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

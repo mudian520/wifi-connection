@@ -1,0 +1,294 @@
+:root {
+  --blue: #0a6cff;
+  --bg: #f2f5fa;
+  --card: #ffffff;
+  --text: #14213d;
+  --sub: #5b6780;
+  --line: #d5dce8;
+  --warn: #ffe58a;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --card: #171d27;
+    --text: #e8edf5;
+    --sub: #9aa6bb;
+    --line: #313b4c;
+    --warn: #7a5d00;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+header,
+main {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+h3 {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+}
+
+.card {
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row > .button {
+  flex: 1;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button.primary {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.button:disabled {
+  opacity: 0.45;
+}
+
+/* ファイル選択は見えない状態でボタンに重ねる(キーボード操作も可能) */
+label.button {
+  position: relative;
+}
+
+label.button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+label.button:focus-within {
+  outline: 3px solid var(--warn);
+}
+
+.note {
+  margin: 8px 0;
+  color: var(--sub);
+  font-size: 0.85rem;
+}
+
+.message {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+#preview-wrap {
+  position: relative;
+  margin-bottom: 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#preview {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+#selection {
+  position: absolute;
+  border: 2px solid var(--blue);
+  background: rgb(10 108 255 / 18%);
+  pointer-events: none;
+}
+
+progress {
+  width: 100%;
+  margin-top: 12px;
+}
+
+label[for] {
+  display: block;
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  gap: 8px;
+}
+
+input[type="text"],
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+input[type="text"],
+.chars button {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.copy {
+  flex-shrink: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.chips button,
+#lines button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.chars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chars button {
+  min-width: 34px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 1.3rem;
+}
+
+.chars button.ambiguous {
+  background: var(--warn);
+}
+
+.chars button.invalid {
+  border: 3px solid #e5484d;
+}
+
+.note.error {
+  color: #e5484d;
+  font-weight: 600;
+}
+
+details {
+  margin-top: 16px;
+}
+
+#lines {
+  padding: 0;
+  list-style: none;
+}
+
+#lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#lines span {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+#qr {
+  display: block;
+  width: min(100%, 260px);
+  margin: 0 auto 12px;
+  image-rendering: pixelated;
+}
+
+#save-qr-button {
+  width: 100%;
+}
+
+ol {
+  padding-left: 1.4em;
+}
+
+#toast {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  max-width: 90%;
+  padding: 10px 18px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #14213d;
+  color: #ffffff;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
