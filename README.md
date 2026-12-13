@@ -17,9 +17,10 @@ iPhone(Safari)と Android(Chrome)に対応しています。
 ## 公開方法(GitHub Pages)
 
 1. リポジトリの **Settings → Pages** を開く
-2. **Source** で「Deploy from a branch」を選ぶ
-3. **Branch** で `main` と `/ (root)` を選び、**Save** を押す
-4. 数分後、<https://mudian520.github.io/wifi-connection/> で開けます
+2. **Source** で「GitHub Actions」を選ぶ
+3. `main` ブランチを更新すると、`.github/workflows/deploy.yml` が自動で公開する
+   (**Actions** 画面の **Run workflow** から手動でも実行できる)
+4. 公開先: <https://mudian520.github.io/wifi-connection/>
 
 ## 使用ライブラリ
 
