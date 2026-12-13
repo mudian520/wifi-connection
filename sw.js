@@ -1,6 +1,6 @@
 /* オフラインでも使えるように、アプリと部品を端末に保存する */
-const APP_CACHE = "wifi-app-v1";
-const CDN_CACHE = "wifi-cdn-v1";
+const APP_CACHE = "wifi-app-v2";
+const CDN_CACHE = "wifi-cdn-v2";
 const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_FILES = [
@@ -18,8 +18,8 @@ const APP_FILES = [
 
 // バージョン固定の部品(内容は変わらない)
 const CDN_FILES = [
-  "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
-  "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+  "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js",
+  "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js",
   "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js",
   "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js",
 ];
