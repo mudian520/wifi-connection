@@ -4,6 +4,7 @@
   const MAX_IMAGE_SIDE = 2000;
   // 文字の大きさで認識結果が変わるため、2通りの大きさで読み取る
   const OCR_SIDES = [1000, 1600];
+  const QR_SIDES = [1000, 2000];
   const CONFUSABLE_GROUPS = ["0OoQD", "1lI|i", "5Ss", "8B", "2Zz", "6Gb", "9gq", "-_"];
 
   const $ = (id) => document.getElementById(id);
@@ -17,6 +18,7 @@
   let busy = false;
   let toastTimer = 0;
   let ocrStep = ""; // 進行状況の表示用(例: 1/2)
+  let scanId = 0; // リセット後に古い読み取り結果を捨てるための番号
 
   /* ---------- 画像 ---------- */
 
@@ -115,6 +117,31 @@
     return canvas;
   }
 
+  /* ---------- 写真内のQRコード ---------- */
+
+  function findWifiQr(area) {
+    if (!window.jsQR) return null;
+
+    const { x, y, width, height } = area || { x: 0, y: 0, width: 1, height: 1 };
+    const sx = Math.round(x * sourceCanvas.width);
+    const sy = Math.round(y * sourceCanvas.height);
+    const sw = Math.max(1, Math.round(width * sourceCanvas.width));
+    const sh = Math.max(1, Math.round(height * sourceCanvas.height));
+    // 大きさによって検出できない場合があるため、複数の大きさで試す
+    const scales = new Set(QR_SIDES.map((side) => Math.min(1, side / Math.max(sw, sh))));
+
+    for (const scale of scales) {
+      const canvas = createCanvas(Math.round(sw * scale), Math.round(sh * scale));
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      const image = context.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(image.data, image.width, image.height);
+      const wifi = code && parseWifiQr(code.data);
+      if (wifi) return wifi;
+    }
+    return null;
+  }
+
   /* ---------- OCR ---------- */
 
   function setProgress(text, value) {
@@ -128,7 +155,11 @@
     if (!workerPromise) {
       workerPromise = (async () => {
         const worker = await Tesseract.createWorker(["jpn", "eng"], 1, {
+          // 同じサイトから起動して、オフライン用の保存の対象にする
+          workerPath: "ocr-worker.js",
+          workerBlobURL: false,
           logger: ({ status, progress }) => {
+            if (!busy) return;
             const recognizing = status === "recognizing text";
             setProgress(
               recognizing ? `文字を読み取り中…（${ocrStep}）` : "準備中…（初回は時間がかかります）",
@@ -151,48 +182,117 @@
 
   function setBusy(value) {
     busy = value;
-    ["camera-input", "library-input", "rotate-button"].forEach((id) => {
+    ["camera-button", "camera-input", "library-input", "rotate-button"].forEach((id) => {
       $(id).disabled = value;
     });
     $("rescan-button").disabled = value || !selectedArea;
   }
 
-  async function scan(area) {
+  // keepExisting: 範囲の読み直し(前の結果を残し、QRコードも範囲内だけ探す)
+  async function scan({ area = null, keepExisting = false } = {}) {
     if (busy || !sourceCanvas) return;
+    const id = ++scanId;
     setBusy(true);
     setProgress("準備中…", 0);
     try {
-      const worker = await getWorker();
-      const texts = [];
-      for (const [index, side] of OCR_SIDES.entries()) {
-        ocrStep = `${index + 1}/${OCR_SIDES.length}`;
-        const { data } = await worker.recognize(prepareForOcr(area, side));
-        texts.push(data.text);
+      const wifi = findWifiQr(keepExisting ? area : null);
+      if (wifi) {
+        showQrResult(wifi);
+      } else {
+        const worker = await getWorker();
+        const texts = [];
+        for (const [index, side] of OCR_SIDES.entries()) {
+          if (id !== scanId) return; // リセットされた
+          ocrStep = `${index + 1}/${OCR_SIDES.length}`;
+          const { data } = await worker.recognize(prepareForOcr(area, side));
+          texts.push(data.text);
+        }
+        if (id !== scanId) return;
+        showResult(parseWifiText(...texts), keepExisting);
       }
-      showResult(parseWifiText(...texts), Boolean(area));
       $("progress-area").hidden = true;
     } catch (error) {
       console.error(error);
-      setProgress("読み取りに失敗しました。通信状態を確認して、もう一度お試しください。", 0);
+      if (id === scanId) {
+        setProgress("読み取りに失敗しました。通信状態を確認して、もう一度お試しください。", 0);
+      }
     } finally {
-      setBusy(false);
+      if (id === scanId) setBusy(false);
     }
+  }
+
+  // guide: カメラの枠。指定時は文字認識をその範囲に絞る
+  async function useImage(canvas, guide = null) {
+    sourceCanvas = canvas;
+    resetResult();
+    showPreview();
+    if (guide) {
+      selectedArea = guide;
+      drawSelection();
+      $("rescan-button").disabled = false;
+    }
+    $("page-nav").hidden = false;
+    document.body.classList.add("has-nav");
+    updateNav();
+    await scan({ area: guide });
   }
 
   async function handleFile(event) {
     const [file] = event.target.files;
     event.target.value = ""; // 同じ画像を選び直せるようにする
     if (!file) return;
+    camera.close();
+    let canvas;
     try {
-      sourceCanvas = await loadImage(file);
+      canvas = await loadImage(file);
     } catch (error) {
       console.error(error);
       showToast("この画像は読み込めませんでした");
       return;
     }
+    await useImage(canvas);
+  }
+
+  function resetAll() {
+    scanId++;
+    setBusy(false);
+    camera.close();
+    sourceCanvas = null;
+    clearSelection();
     resetResult();
-    showPreview();
-    await scan();
+    $("preview-area").hidden = true;
+    $("progress-area").hidden = true;
+    $("page-nav").hidden = true;
+    document.body.classList.remove("has-nav");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    showToast("リセットしました");
+  }
+
+  /* ---------- 画面の移動 ---------- */
+
+  // 表示中の各画面の先頭位置
+  function sectionPositions() {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    return [...document.querySelectorAll("main > .card:not([hidden])")].map((card, index) =>
+      index === 0 ? 0 : Math.max(0, Math.min(max, card.offsetTop - 8))
+    );
+  }
+
+  function findPosition(direction) {
+    const positions = sectionPositions();
+    return direction > 0
+      ? positions.find((top) => top > window.scrollY + 4)
+      : positions.reverse().find((top) => top < window.scrollY - 4);
+  }
+
+  function updateNav() {
+    $("up-button").disabled = findPosition(-1) === undefined;
+    $("down-button").disabled = findPosition(1) === undefined;
+  }
+
+  function moveSection(direction) {
+    const top = findPosition(direction);
+    if (top !== undefined) window.scrollTo({ top, behavior: "smooth" });
   }
 
   /* ---------- 範囲選択 ---------- */
@@ -210,6 +310,18 @@
       x: clamp((event.clientX - rect.left) / rect.width),
       y: clamp((event.clientY - rect.top) / rect.height),
     };
+  }
+
+  function drawSelection() {
+    if (!selectedArea) return;
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = preview;
+    Object.assign(selection.style, {
+      left: `${offsetLeft + selectedArea.x * offsetWidth}px`,
+      top: `${offsetTop + selectedArea.y * offsetHeight}px`,
+      width: `${selectedArea.width * offsetWidth}px`,
+      height: `${selectedArea.height * offsetHeight}px`,
+    });
+    selection.hidden = false;
   }
 
   function setupSelection() {
@@ -231,14 +343,7 @@
         width: Math.abs(end.x - start.x),
         height: Math.abs(end.y - start.y),
       };
-      const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = preview;
-      Object.assign(selection.style, {
-        left: `${offsetLeft + selectedArea.x * offsetWidth}px`,
-        top: `${offsetTop + selectedArea.y * offsetHeight}px`,
-        width: `${selectedArea.width * offsetWidth}px`,
-        height: `${selectedArea.height * offsetHeight}px`,
-      });
-      selection.hidden = false;
+      drawSelection();
     });
 
     const finish = () => {
@@ -308,6 +413,9 @@
       input.value = "";
     });
     $("security").value = "WPA";
+    ["ssid-candidates", "password-candidates", "lines", "chars"].forEach((id) => {
+      $(id).replaceChildren();
+    });
     $("result-card").hidden = true;
     $("connect-card").hidden = true;
   }
@@ -320,6 +428,7 @@
       showCandidates(type, items);
     });
     showLines(lines);
+    $("lines-area").hidden = false;
 
     let message = "読み取れました。実物と見比べて確認してください。";
     if (!lines.length) {
@@ -327,13 +436,27 @@
     } else if (!inputs.ssid.value || !inputs.password.value) {
       message = "一部を判別できませんでした。下の「全ての行」から選ぶか、入力してください。";
     }
-    document.querySelector("details").open =
-      lines.length > 0 && (!ssid.length || !password.length);
+    $("lines-area").open = lines.length > 0 && (!ssid.length || !password.length);
+    presentResult(message);
+  }
+
+  function showQrResult({ ssid, password, security }) {
+    resetResult();
+    inputs.ssid.value = ssid;
+    inputs.password.value = password;
+    $("security").value = security;
+    $("lines-area").hidden = true;
+    presentResult("QRコードから読み取りました。文字認識を使わないため正確です。");
+    $("fix-area").hidden = true; // 読み間違いがないため不要
+  }
+
+  function presentResult(message) {
     $("result-message").textContent = message;
     $("result-card").hidden = false;
     $("connect-card").hidden = false;
     renderCharacters();
     renderQr();
+    updateNav();
     $("result-card").scrollIntoView({ behavior: "smooth" });
   }
 
@@ -450,6 +573,37 @@
     showToast("コピーしました");
   }
 
+  /* ---------- オフライン対応 ---------- */
+
+  function showOfflineStatus(text) {
+    $("offline-status").textContent = text;
+    $("offline-status").hidden = false;
+  }
+
+  async function prepareOffline() {
+    if (!("serviceWorker" in navigator)) return;
+    try {
+      await navigator.serviceWorker.register("sw.js");
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((resolve) => {
+          navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+        });
+      }
+      showOfflineStatus("オフラインで使う準備をしています…");
+      await getWorker(); // OCR本体と言語データを先に保存する
+
+      // 実際に保存できた場合だけ、準備完了と表示する
+      const cache = await caches.open("wifi-cdn-v1");
+      const saved = (await cache.keys()).some(({ url }) => url.includes("tesseract.js-core"));
+      if (saved) showOfflineStatus("オフラインでも使えます。");
+      else $("offline-status").hidden = true;
+    } catch (error) {
+      console.error(error);
+      $("offline-status").hidden = true;
+    }
+  }
+
   /* ---------- 初期化 ---------- */
 
   // iPadOSはMacと名乗るため、タッチ対応で判定する
@@ -465,9 +619,14 @@
     });
   }
 
+  const camera = createCamera({ onCapture: useImage });
+
+  $("camera-button").addEventListener("click", camera.open);
   $("camera-input").addEventListener("change", handleFile);
   $("library-input").addEventListener("change", handleFile);
-  $("rescan-button").addEventListener("click", () => scan(selectedArea));
+  $("rescan-button").addEventListener("click", () => {
+    scan({ area: selectedArea, keepExisting: true });
+  });
   $("rotate-button").addEventListener("click", () => {
     rotateSource();
     showPreview();
@@ -482,6 +641,17 @@
     button.addEventListener("click", () => copy(button.dataset.copy));
   });
   setupSelection();
+  $("reset-button").addEventListener("click", resetAll);
+  $("up-button").addEventListener("click", () => moveSection(-1));
+  $("down-button").addEventListener("click", () => moveSection(1));
+  window.addEventListener("scroll", updateNav, { passive: true });
+  window.addEventListener("resize", () => {
+    drawSelection();
+    updateNav();
+  });
+  // 画面の高さが変わったら、ボタンの状態を更新する
+  new ResizeObserver(updateNav).observe(document.querySelector("main"));
+  prepareOffline();
 
   // 日本語のWi-Fi名もQRコードにできるようにする
   if (window.qrcode) {
