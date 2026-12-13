@@ -111,5 +111,27 @@
     return result;
   }
 
+  // Wi-Fi用QRコードの内容(WIFI:T:WPA;S:名前;P:パスワード;;)を解析する
+  function parseWifiQr(text) {
+    if (!/^WIFI:/i.test(text)) return null;
+
+    const fields = {};
+    // 「\;」のようにエスケープされた区切り文字は値の一部
+    for (const [, key, raw] of text.slice(5).matchAll(/([A-Za-z]+):((?:\\.|[^\\;])*);?/g)) {
+      const quoted = /^".*"$/.test(raw);
+      fields[key.toUpperCase()] = (quoted ? raw.slice(1, -1) : raw).replace(/\\(.)/g, "$1");
+    }
+    if (!fields.S) return null;
+
+    const password = fields.P ?? "";
+    const type = (fields.T ?? "").toUpperCase();
+    let security = "WPA";
+    if (type === "WEP") security = "WEP";
+    else if (type === "NOPASS" || !password) security = "nopass";
+
+    return { ssid: fields.S, password, security };
+  }
+
   root.parseWifiText = parseWifiText;
+  root.parseWifiQr = parseWifiQr;
 })(typeof module === "object" ? module.exports : window);
