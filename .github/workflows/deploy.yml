@@ -1,0 +1,59 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # Actions 画面から手動でも実行できる
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false # 公開中の処理は途中で止めない
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in *.js; do
+            node --check "$file"
+          done
+
+      - name: Check icon paths in manifest
+        run: |
+          node -e '
+            const fs = require("fs");
+            const { icons } = JSON.parse(fs.readFileSync("site.webmanifest", "utf8"));
+            const missing = icons.filter((icon) => !fs.existsSync(icon.src));
+            missing.forEach((icon) => console.error(`Not found: ${icon.src}`));
+            process.exit(missing.length ? 1 : 0);
+          '
+
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp -r index.html style.css app.js parser.js site.webmanifest images _site/
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
