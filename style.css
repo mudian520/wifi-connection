@@ -278,23 +278,14 @@ details {
   width: 100%;
 }
 
-a.button {
-  text-decoration: none;
-}
-
 .center {
   text-align: center;
 }
 
-.dialog-body details {
-  margin: 12px 0;
-  font-size: 0.9rem;
+.dialog-body ul {
+  margin: 0 0 12px;
+  padding-left: 1.4em;
   text-align: left;
-}
-
-.dialog-body code {
-  overflow-wrap: anywhere;
-  user-select: all;
 }
 
 #save-qr-button {
