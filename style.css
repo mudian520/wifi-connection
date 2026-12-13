@@ -271,6 +271,30 @@ details {
   width: min(100%, 260px);
   margin: 0 auto 12px;
   image-rendering: pixelated;
+  -webkit-touch-callout: default; /* 長押しメニューを有効にする */
+}
+
+.wide {
+  width: 100%;
+}
+
+a.button {
+  text-decoration: none;
+}
+
+.center {
+  text-align: center;
+}
+
+.dialog-body details {
+  margin: 12px 0;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.dialog-body code {
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 #save-qr-button {
@@ -335,7 +359,7 @@ body.camera-open {
   border-radius: 28px;
 }
 
-#reset-dialog {
+.dialog {
   width: min(calc(100% - 32px), 360px);
   padding: 0;
   border: none;
@@ -346,13 +370,17 @@ body.camera-open {
   box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
 }
 
-#reset-dialog::backdrop {
+.dialog::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 
 /* 余白は内側に付け、外側(背景)のタップと区別する */
 .dialog-body {
   padding: 24px 20px 20px;
+}
+
+.dialog-body > .button {
+  margin-top: 8px;
 }
 
 .dialog-body h2 {
