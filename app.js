@@ -662,6 +662,9 @@
   const camera = createCamera({ onCapture: useImage });
 
   $("camera-button").addEventListener("click", camera.open);
+  // iPhoneは設定画面を開けないため、ボタン名を実際の動きに合わせる
+  if (isIos) $("settings-button").textContent = "Wi-Fi設定の開き方を見る";
+
   $("camera-input").addEventListener("change", handleFile);
   $("library-input").addEventListener("change", handleFile);
   $("rescan-button").addEventListener("click", () => {
