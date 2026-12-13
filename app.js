@@ -16,6 +16,7 @@
   let workerPromise = null;
   let busy = false;
   let toastTimer = 0;
+  let ocrStep = ""; // 進行状況の表示用(例: 1/2)
 
   /* ---------- 画像 ---------- */
 
@@ -130,7 +131,7 @@
           logger: ({ status, progress }) => {
             const recognizing = status === "recognizing text";
             setProgress(
-              recognizing ? "文字を読み取り中…" : "準備中…（初回は時間がかかります）",
+              recognizing ? `文字を読み取り中…（${ocrStep}）` : "準備中…（初回は時間がかかります）",
               progress
             );
           },
@@ -163,11 +164,12 @@
     try {
       const worker = await getWorker();
       const texts = [];
-      for (const side of OCR_SIDES) {
+      for (const [index, side] of OCR_SIDES.entries()) {
+        ocrStep = `${index + 1}/${OCR_SIDES.length}`;
         const { data } = await worker.recognize(prepareForOcr(area, side));
         texts.push(data.text);
       }
-      showResult(parseWifiText(texts.join("\n")));
+      showResult(parseWifiText(...texts), Boolean(area));
       $("progress-area").hidden = true;
     } catch (error) {
       console.error(error);
@@ -188,6 +190,7 @@
       showToast("この画像は読み込めませんでした");
       return;
     }
+    resetResult();
     showPreview();
     await scan();
   }
@@ -210,17 +213,16 @@
   }
 
   function setupSelection() {
-    const wrap = $("preview-wrap");
     let start = null;
 
-    wrap.addEventListener("pointerdown", (event) => {
+    preview.addEventListener("pointerdown", (event) => {
       if (busy) return;
       start = pointerPosition(event);
       clearSelection();
-      wrap.setPointerCapture(event.pointerId);
+      preview.setPointerCapture(event.pointerId);
     });
 
-    wrap.addEventListener("pointermove", (event) => {
+    preview.addEventListener("pointermove", (event) => {
       if (!start) return;
       const end = pointerPosition(event);
       selectedArea = {
@@ -229,11 +231,12 @@
         width: Math.abs(end.x - start.x),
         height: Math.abs(end.y - start.y),
       };
+      const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = preview;
       Object.assign(selection.style, {
-        left: `${selectedArea.x * 100}%`,
-        top: `${selectedArea.y * 100}%`,
-        width: `${selectedArea.width * 100}%`,
-        height: `${selectedArea.height * 100}%`,
+        left: `${offsetLeft + selectedArea.x * offsetWidth}px`,
+        top: `${offsetTop + selectedArea.y * offsetHeight}px`,
+        width: `${selectedArea.width * offsetWidth}px`,
+        height: `${selectedArea.height * offsetHeight}px`,
       });
       selection.hidden = false;
     });
@@ -246,8 +249,8 @@
       }
       $("rescan-button").disabled = busy || !selectedArea;
     };
-    wrap.addEventListener("pointerup", finish);
-    wrap.addEventListener("pointercancel", finish);
+    preview.addEventListener("pointerup", finish);
+    preview.addEventListener("pointercancel", finish);
   }
 
   /* ---------- 結果 ---------- */
@@ -262,7 +265,7 @@
 
   function setValue(type, value) {
     inputs[type].value = value;
-    refresh();
+    updateOutputs(type);
   }
 
   function showCandidates(type, items) {
@@ -299,23 +302,38 @@
     );
   }
 
-  function showResult({ ssid, password, lines }) {
-    inputs.ssid.value = ssid[0]?.value ?? "";
-    inputs.password.value = password[0]?.value ?? "";
-    showCandidates("ssid", ssid);
-    showCandidates("password", password);
+  // 別の画像を読み込んだ時に、前の結果が残らないようにする
+  function resetResult() {
+    Object.values(inputs).forEach((input) => {
+      input.value = "";
+    });
+    $("security").value = "WPA";
+    $("result-card").hidden = true;
+    $("connect-card").hidden = true;
+  }
+
+  // keepExisting: 範囲の読み直しでは、見つからなかった項目の入力値を残す
+  function showResult({ ssid, password, lines }, keepExisting) {
+    Object.entries({ ssid, password }).forEach(([type, items]) => {
+      if (keepExisting && !items.length) return;
+      inputs[type].value = items[0]?.value ?? "";
+      showCandidates(type, items);
+    });
     showLines(lines);
 
     let message = "読み取れました。実物と見比べて確認してください。";
     if (!lines.length) {
       message = "文字が見つかりませんでした。明るい場所で、文字を大きく撮り直してください。";
-    } else if (!ssid.length || !password.length) {
+    } else if (!inputs.ssid.value || !inputs.password.value) {
       message = "一部を判別できませんでした。下の「全ての行」から選ぶか、入力してください。";
-      document.querySelector("details").open = true;
     }
+    document.querySelector("details").open =
+      lines.length > 0 && (!ssid.length || !password.length);
     $("result-message").textContent = message;
     $("result-card").hidden = false;
-    refresh();
+    $("connect-card").hidden = false;
+    renderCharacters();
+    renderQr();
     $("result-card").scrollIntoView({ behavior: "smooth" });
   }
 
@@ -347,14 +365,13 @@
     const ssid = inputs.ssid.value;
     const security = $("security").value;
     const password = security === "nopass" ? "" : inputs.password.value;
-    const ready = ssid && (security === "nopass" || password);
+    const ready = window.qrcode && ssid && (security === "nopass" || password);
 
     $("qr").hidden = !ready;
     $("save-qr-button").disabled = !ready;
     if (!ready) return;
 
     const passwordPart = password ? `P:${escapeWifi(password)};` : "";
-    qrcode.stringToBytes = (text) => [...new TextEncoder().encode(text)];
     const qr = qrcode(0, "M");
     qr.addData(`WIFI:T:${security};S:${escapeWifi(ssid)};${passwordPart};`);
     qr.make();
@@ -377,9 +394,8 @@
     }
   }
 
-  function refresh() {
-    $("connect-card").hidden = false;
-    renderCharacters();
+  function updateOutputs(type) {
+    if (type === "password") renderCharacters();
     renderQr();
   }
 
@@ -459,9 +475,16 @@
   });
   $("security").addEventListener("change", renderQr);
   $("save-qr-button").addEventListener("click", saveQr);
-  Object.values(inputs).forEach((input) => input.addEventListener("input", refresh));
+  Object.entries(inputs).forEach(([type, input]) => {
+    input.addEventListener("input", () => updateOutputs(type));
+  });
   document.querySelectorAll("[data-copy]").forEach((button) => {
     button.addEventListener("click", () => copy(button.dataset.copy));
   });
   setupSelection();
+
+  // 日本語のWi-Fi名もQRコードにできるようにする
+  if (window.qrcode) {
+    qrcode.stringToBytes = (text) => [...new TextEncoder().encode(text)];
+  }
 })();
