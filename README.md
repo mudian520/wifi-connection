@@ -9,7 +9,10 @@ iPhone(Safari)と Android(Chrome)に対応しています。
 |---|---|
 | `index.html` | 画面 |
 | `style.css` | デザイン |
-| `app.js` | 画像読み込み、OCR、コピー、QRコード |
+| `app.js` | 画像読み込み、OCR、QRコード、コピー、画面移動、リセット |
+| `camera.js` | 枠ガイド付きのアプリ内カメラ |
+| `sw.js` | オフライン対応(アプリと部品を端末に保存) |
+| `ocr-worker.js` | OCRの処理を起動 |
 | `parser.js` | 読み取った文字からWi-Fi名とパスワードを抽出 |
 | `site.webmanifest` | ホーム画面追加用の設定 |
 | `images/` | アイコン |
@@ -25,7 +28,9 @@ iPhone(Safari)と Android(Chrome)に対応しています。
 ## 使用ライブラリ
 
 - [Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1
+- [jsQR](https://github.com/cozmo/jsQR) 1.4.0
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4
 
 画像は端末内で処理され、外部に送信されません。
-OCRのプログラムと言語データは、初回にCDNからダウンロードします。
+OCRのプログラムと言語データは、初回にCDNからダウンロードして端末に保存します。
+保存後はオフラインでも使えます。
