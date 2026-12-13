@@ -601,7 +601,7 @@
       await getWorker(); // OCR本体と言語データを先に保存する
 
       // 実際に保存できた場合だけ、準備完了と表示する
-      const cache = await caches.open("wifi-cdn-v1");
+      const cache = await caches.open("wifi-cdn-v2");
       const saved = (await cache.keys()).some(({ url }) => url.includes("tesseract.js-core"));
       if (saved) showOfflineStatus("オフラインでも使えます。");
       else $("offline-status").hidden = true;
