@@ -24,16 +24,14 @@
     <section class="card">
       <h2>1. 画像を読み込む</h2>
       <div class="row">
-        <label class="button primary">
-          カメラで撮影
-          <input id="camera-input" type="file" accept="image/*" capture="environment">
-        </label>
+        <button id="camera-button" type="button" class="button primary">カメラで撮影</button>
         <label class="button">
           写真から選ぶ
           <input id="library-input" type="file" accept="image/*">
         </label>
       </div>
       <p class="note">画像は端末内で処理され、外部に送信されません。</p>
+      <p id="offline-status" class="note" role="status" hidden></p>
 
       <div id="preview-area" hidden>
         <p class="note">うまく読めない時は、文字の部分を指でなぞって囲んでください。</p>
@@ -77,7 +75,7 @@
         <p id="invalid-note" class="note error" hidden>赤枠の文字はパスワードに使われない文字です。入力欄で直してください。</p>
       </div>
 
-      <details>
+      <details id="lines-area">
         <summary>読み取った全ての行を見る</summary>
         <p class="note">行の右のボタンで、入力欄に反映できます。</p>
         <ul id="lines"></ul>
@@ -119,11 +117,35 @@
     </section>
   </main>
 
+  <nav id="page-nav" aria-label="画面の移動" hidden>
+    <button id="up-button" type="button" class="button" aria-label="前の画面へ">▲</button>
+    <button id="down-button" type="button" class="button" aria-label="次の画面へ">▼</button>
+    <button id="reset-button" type="button" class="button">リセット</button>
+  </nav>
+
+  <div id="camera" role="dialog" aria-modal="true" aria-label="カメラ" hidden>
+    <p id="camera-message" role="status"></p>
+    <div id="camera-view">
+      <video id="camera-video" playsinline muted autoplay></video>
+      <div id="camera-guide"></div>
+    </div>
+    <div class="row">
+      <button id="camera-close" type="button" class="button">閉じる</button>
+      <button id="shutter-button" type="button" class="button primary" disabled>撮影する</button>
+    </div>
+    <label class="button">
+      端末のカメラを使う
+      <input id="camera-input" type="file" accept="image/*" capture="environment">
+    </label>
+  </div>
+
   <div id="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script src="parser.js"></script>
+  <script src="camera.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
