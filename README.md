@@ -27,7 +27,7 @@ iPhone(Safari)と Android(Chrome)に対応しています。
 
 ## 使用ライブラリ
 
-- [Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1
+- [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0
 - [jsQR](https://github.com/cozmo/jsQR) 1.4.0
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4
 
