@@ -44,7 +44,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html style.css app.js parser.js site.webmanifest images _site/
+          cp -r *.html *.css *.js site.webmanifest images _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
