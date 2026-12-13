@@ -92,7 +92,8 @@
       </select>
 
       <h3>方法A：QRコードで接続（入力不要）</h3>
-      <canvas id="qr" role="img" aria-label="Wi-Fi接続用のQRコード"></canvas>
+      <img id="qr" alt="Wi-Fi接続用のQRコード" hidden>
+      <p class="note center">QRコードを長押しして、接続のメニューが出たら選んでください。出ない場合は次の手順で接続します。</p>
       <button id="save-qr-button" type="button" class="button primary">QRコードを保存・共有</button>
       <ol data-os="ios">
         <li>上のボタンから「画像を保存」を選ぶ</li>
@@ -107,13 +108,13 @@
       <p class="note">別のスマホからは、この画面のQRコードをカメラで読み取るだけで接続できます。</p>
 
       <h3>方法B：パスワードを貼り付けて接続</h3>
+      <button id="settings-button" type="button" class="button primary wide">Wi-Fi設定画面を開く</button>
+      <p class="note center">押すと、パスワードも自動でコピーします。</p>
       <ol>
-        <li>「パスワードをコピー」をタップする</li>
         <li data-os="ios">「設定」→「Wi-Fi」を開く</li>
         <li data-os="android">「設定」→「ネットワークとインターネット」→「インターネット」を開く（機種により名称が異なります）</li>
         <li>上のWi-Fi名を選び、パスワードを貼り付ける</li>
       </ol>
-      <button type="button" class="button" data-copy="password">パスワードをコピー</button>
     </section>
   </main>
 
@@ -139,7 +140,31 @@
     </label>
   </div>
 
-  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-text">
+  <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
+    <div class="dialog-body">
+      <h2 id="settings-title">Wi-Fi設定の開き方</h2>
+      <div data-os="ios">
+        <p>iPhoneは、Webページから設定画面を直接開けません。ホーム画面の「設定」→「Wi-Fi」を開いてください。</p>
+        <a class="button primary wide" href="shortcuts://run-shortcut?name=WiFi%E8%A8%AD%E5%AE%9A">ショートカットで開く</a>
+        <details>
+          <summary>ショートカットの登録方法（初回のみ）</summary>
+          <ol>
+            <li>「ショートカット」アプリで「＋」を押す</li>
+            <li>アクション「URL」を追加し、<code>App-Prefs:root=WIFI</code> と入力する</li>
+            <li>アクション「URLを開く」を追加する</li>
+            <li>名前を <code>WiFi設定</code> にして保存する</li>
+          </ol>
+          <p>Apple非公式の方法のため、iOSのバージョンによっては開けないことがあります。</p>
+        </details>
+      </div>
+      <div data-os="android">
+        <p>お使いのブラウザでは設定画面を直接開けませんでした。画面の上から下へスワイプし、「インターネット」または「Wi-Fi」を長押ししてください。</p>
+      </div>
+      <button id="settings-close" type="button" class="button wide">閉じる</button>
+    </div>
+  </dialog>
+
+  <dialog id="reset-dialog" class="dialog" aria-labelledby="reset-title" aria-describedby="reset-text">
     <div class="dialog-body">
       <div class="dialog-icon" aria-hidden="true">!</div>
       <h2 id="reset-title">リセットしますか？</h2>

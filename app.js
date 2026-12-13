@@ -5,6 +5,7 @@
   // 文字の大きさで認識結果が変わるため、2通りの大きさで読み取る
   const OCR_SIDES = [1000, 1600];
   const QR_SIDES = [1000, 2000];
+  const ANDROID_WIFI_INTENT = "intent:#Intent;action=android.settings.WIFI_SETTINGS;end";
   const CONFUSABLE_GROUPS = ["0OoQD", "1lI|i", "5Ss", "8B", "2Zz", "6Gb", "9gq", "-_"];
 
   const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@
   let selectedArea = null; // 画像に対する割合 { x, y, width, height }
   let workerPromise = null;
   let busy = false;
+  let qrCanvas = null; // 表示中のQRコード(保存・共有用)
   let toastTimer = 0;
   let ocrStep = ""; // 進行状況の表示用(例: 1/2)
   let scanId = 0; // リセット後に古い読み取り結果を捨てるための番号
@@ -491,6 +493,7 @@
     const ready = window.qrcode && ssid && (security === "nopass" || password);
 
     $("qr").hidden = !ready;
+    qrCanvas = null;
     $("save-qr-button").disabled = !ready;
     if (!ready) return;
 
@@ -502,7 +505,7 @@
     const cell = 10;
     const margin = cell * 4;
     const count = qr.getModuleCount();
-    const canvas = $("qr");
+    const canvas = createCanvas(0, 0);
     canvas.width = canvas.height = count * cell + margin * 2;
     const context = canvas.getContext("2d");
     context.fillStyle = "#fff";
@@ -515,6 +518,9 @@
         }
       }
     }
+    // canvasは長押しできないため、画像にして表示する
+    $("qr").src = canvas.toDataURL("image/png");
+    qrCanvas = canvas;
   }
 
   function updateOutputs(type) {
@@ -523,7 +529,8 @@
   }
 
   async function saveQr() {
-    const blob = await new Promise((resolve) => $("qr").toBlob(resolve, "image/png"));
+    if (!qrCanvas) return;
+    const blob = await new Promise((resolve) => qrCanvas.toBlob(resolve, "image/png"));
     const file = new File([blob], "wifi-qr.png", { type: "image/png" });
 
     if (navigator.canShare?.({ files: [file] })) {
@@ -604,6 +611,39 @@
     }
   }
 
+  /* ---------- Wi-Fi設定への誘導 ---------- */
+
+  function openWifiSettings() {
+    // 画面が切り替わる前にコピーする
+    if (inputs.password.value) copy("password");
+
+    const dialog = $("settings-dialog");
+    if (!isAndroid) {
+      dialog.showModal();
+      return;
+    }
+    // 開けないブラウザが多いため、画面が切り替わらなければ手順を表示する
+    let left = false;
+    const markLeft = () => {
+      left = true;
+    };
+    window.addEventListener("blur", markLeft, { once: true });
+    document.addEventListener("visibilitychange", markLeft, { once: true });
+    window.location.href = ANDROID_WIFI_INTENT;
+    setTimeout(() => {
+      window.removeEventListener("blur", markLeft);
+      document.removeEventListener("visibilitychange", markLeft);
+      if (!left && !dialog.open) dialog.showModal();
+    }, 1500);
+  }
+
+  // 背景をタップしたらダイアログを閉じる
+  function closeOnBackdrop(dialog) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+
   /* ---------- 初期化 ---------- */
 
   // iPadOSはMacと名乗るため、タッチ対応で判定する
@@ -648,10 +688,10 @@
     resetDialog.close();
     resetAll();
   });
-  // 背景をタップした場合はキャンセル扱い
-  resetDialog.addEventListener("click", (event) => {
-    if (event.target === resetDialog) resetDialog.close();
-  });
+  closeOnBackdrop(resetDialog); // キャンセル扱い
+  closeOnBackdrop($("settings-dialog"));
+  $("settings-button").addEventListener("click", openWifiSettings);
+  $("settings-close").addEventListener("click", () => $("settings-dialog").close());
   $("up-button").addEventListener("click", () => moveSection(-1));
   $("down-button").addEventListener("click", () => moveSection(1));
   window.addEventListener("scroll", updateNav, { passive: true });
