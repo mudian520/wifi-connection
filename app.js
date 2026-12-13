@@ -641,7 +641,17 @@
     button.addEventListener("click", () => copy(button.dataset.copy));
   });
   setupSelection();
-  $("reset-button").addEventListener("click", resetAll);
+  const resetDialog = $("reset-dialog");
+  $("reset-button").addEventListener("click", () => resetDialog.showModal());
+  $("reset-cancel").addEventListener("click", () => resetDialog.close());
+  $("reset-ok").addEventListener("click", () => {
+    resetDialog.close();
+    resetAll();
+  });
+  // 背景をタップした場合はキャンセル扱い
+  resetDialog.addEventListener("click", (event) => {
+    if (event.target === resetDialog) resetDialog.close();
+  });
   $("up-button").addEventListener("click", () => moveSection(-1));
   $("down-button").addEventListener("click", () => moveSection(1));
   window.addEventListener("scroll", updateNav, { passive: true });

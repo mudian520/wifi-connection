@@ -139,6 +139,18 @@
     </label>
   </div>
 
+  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-text">
+    <div class="dialog-body">
+      <div class="dialog-icon" aria-hidden="true">!</div>
+      <h2 id="reset-title">リセットしますか？</h2>
+      <p id="reset-text">読み込んだ画像と、Wi-Fi名・パスワードを消去します。</p>
+      <div class="row">
+        <button id="reset-cancel" type="button" class="button" autofocus>キャンセル</button>
+        <button id="reset-ok" type="button" class="button danger">リセットする</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" role="status" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
