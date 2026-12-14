@@ -43,6 +43,8 @@
 
   function cleanValue(text) {
     return text
+      // 文書の改行マーク(↵)などを読み取った、末尾の記号を除く
+      .replace(/(?:\s+[-—–=:・_]+|-{2,}|[<←↵⏎—]+)\s*$/, "")
       .replace(/^(?:\s|[:=|>\]】)\-・.,]|[([【][^)\]】]*(?:GHz|SSID|KEY|キー|WPA|AES|TKIP)[^)\]】]*[)\]】])+/gi, "")
       .replace(/[\s([【|:]+$/, "")
       .trim();

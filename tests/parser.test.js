@@ -78,6 +78,12 @@ const TEXT_CASES = [
     password: [],
   },
   {
+    name: "行末の改行マークを読み取った記号を除く",
+    text: "SSID : TEST-SSID--\nパスワード : 12345678 -",
+    ssid: ["TEST-SSID"],
+    password: ["12345678"],
+  },
+  {
     name: "ラベルがない",
     text: "ルーターの取扱説明書",
     ssid: [],
