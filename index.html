@@ -90,11 +90,15 @@
         <option value="WEP">WEP</option>
         <option value="nopass">パスワードなし</option>
       </select>
+      <label class="check">
+        <input id="hidden-network" type="checkbox">
+        非公開のネットワーク（Wi-Fi名が一覧に出ない）
+      </label>
 
       <h3>方法A：QRコードで接続（入力不要）</h3>
       <img id="qr" alt="Wi-Fi接続用のQRコード" hidden>
       <p class="note center">QRコードを長押しして、接続のメニューが出たら選んでください。出ない場合は次の手順で接続します。</p>
-      <button id="save-qr-button" type="button" class="button primary">QRコードを保存・共有</button>
+      <button id="save-qr-button" type="button" class="button primary wide">QRコードを保存・共有</button>
       <ol data-os="ios">
         <li>上のボタンから「画像を保存」を選ぶ</li>
         <li>「写真」アプリで保存した画像を開く</li>
@@ -143,6 +147,7 @@
   <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
     <div class="dialog-body">
       <h2 id="settings-title">Wi-Fi設定の開き方</h2>
+      <p id="settings-copied" hidden>パスワードをコピーしました。</p>
       <div data-os="ios">
         <p>iPhoneは、Webページから設定画面を開けません。次のどちらかで開いてください。</p>
         <ul>
