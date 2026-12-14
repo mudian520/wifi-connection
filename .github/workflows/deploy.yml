@@ -31,6 +31,9 @@ jobs:
             node --check "$file"
           done
 
+      - name: Test parser
+        run: node --test tests/*.test.js
+
       - name: Check icon paths in manifest
         run: |
           node -e '

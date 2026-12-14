@@ -105,8 +105,9 @@
 
     // 半角英数字・記号だけの候補を先頭にする
     const isUnusual = ({ value }) => Number(!/^[ -~]+$/.test(value));
-    result.ssid.sort((a, b) => isUnusual(a) - isUnusual(b));
-    result.password.sort((a, b) => isUnusual(a) - isUnusual(b));
+    [result.ssid, result.password].forEach((items) => {
+      items.sort((a, b) => isUnusual(a) - isUnusual(b));
+    });
 
     return result;
   }
@@ -129,7 +130,9 @@
     if (type === "WEP") security = "WEP";
     else if (type === "NOPASS" || !password) security = "nopass";
 
-    return { ssid: fields.S, password, security };
+    const hidden = (fields.H ?? "").toLowerCase() === "true";
+
+    return { ssid: fields.S, password, security, hidden };
   }
 
   root.parseWifiText = parseWifiText;

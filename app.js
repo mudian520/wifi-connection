@@ -50,6 +50,17 @@
     }
   }
 
+  // 割合で指定した範囲を画素に変換する(指定がなければ画像全体)
+  function cropRect(area) {
+    const { x, y, width, height } = area || { x: 0, y: 0, width: 1, height: 1 };
+    return {
+      sx: Math.round(x * sourceCanvas.width),
+      sy: Math.round(y * sourceCanvas.height),
+      sw: Math.max(1, Math.round(width * sourceCanvas.width)),
+      sh: Math.max(1, Math.round(height * sourceCanvas.height)),
+    };
+  }
+
   function showPreview() {
     preview.width = sourceCanvas.width;
     preview.height = sourceCanvas.height;
@@ -69,9 +80,7 @@
 
   // 切り抜き・拡大・グレースケール化でOCRの精度を上げる
   function prepareForOcr(area, targetSide) {
-    const { x, y, width, height } = area || { x: 0, y: 0, width: 1, height: 1 };
-    const sw = Math.max(1, Math.round(width * sourceCanvas.width));
-    const sh = Math.max(1, Math.round(height * sourceCanvas.height));
+    const { sx, sy, sw, sh } = cropRect(area);
     const scale = Math.min(3, targetSide / Math.max(sw, sh));
     const margin = 20;
 
@@ -82,8 +91,8 @@
     const context = canvas.getContext("2d", { willReadFrequently: true });
     context.drawImage(
       sourceCanvas,
-      Math.round(x * sourceCanvas.width),
-      Math.round(y * sourceCanvas.height),
+      sx,
+      sy,
       sw,
       sh,
       margin,
@@ -124,11 +133,7 @@
   function findWifiQr(area) {
     if (!window.jsQR) return null;
 
-    const { x, y, width, height } = area || { x: 0, y: 0, width: 1, height: 1 };
-    const sx = Math.round(x * sourceCanvas.width);
-    const sy = Math.round(y * sourceCanvas.height);
-    const sw = Math.max(1, Math.round(width * sourceCanvas.width));
-    const sh = Math.max(1, Math.round(height * sourceCanvas.height));
+    const { sx, sy, sw, sh } = cropRect(area);
     // 大きさによって検出できない場合があるため、複数の大きさで試す
     const scales = new Set(QR_SIDES.map((side) => Math.min(1, side / Math.max(sw, sh))));
 
@@ -415,6 +420,7 @@
       input.value = "";
     });
     $("security").value = "WPA";
+    $("hidden-network").checked = false;
     ["ssid-candidates", "password-candidates", "lines", "chars"].forEach((id) => {
       $(id).replaceChildren();
     });
@@ -442,11 +448,12 @@
     presentResult(message);
   }
 
-  function showQrResult({ ssid, password, security }) {
+  function showQrResult({ ssid, password, security, hidden }) {
     resetResult();
     inputs.ssid.value = ssid;
     inputs.password.value = password;
     $("security").value = security;
+    $("hidden-network").checked = hidden;
     $("lines-area").hidden = true;
     presentResult("QRコードから読み取りました。文字認識を使わないため正確です。");
     $("fix-area").hidden = true; // 読み間違いがないため不要
@@ -499,14 +506,15 @@
 
     const passwordPart = password ? `P:${escapeWifi(password)};` : "";
     const qr = qrcode(0, "M");
-    qr.addData(`WIFI:T:${security};S:${escapeWifi(ssid)};${passwordPart};`);
+    const hiddenPart = $("hidden-network").checked ? "H:true;" : "";
+    qr.addData(`WIFI:T:${security};S:${escapeWifi(ssid)};${passwordPart}${hiddenPart};`);
     qr.make();
 
     const cell = 10;
     const margin = cell * 4;
     const count = qr.getModuleCount();
-    const canvas = createCanvas(0, 0);
-    canvas.width = canvas.height = count * cell + margin * 2;
+    const size = count * cell + margin * 2;
+    const canvas = createCanvas(size, size);
     const context = canvas.getContext("2d");
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -533,7 +541,8 @@
     const blob = await new Promise((resolve) => qrCanvas.toBlob(resolve, "image/png"));
     const file = new File([blob], "wifi-qr.png", { type: "image/png" });
 
-    if (navigator.canShare?.({ files: [file] })) {
+    // Androidの共有メニューには「保存」がない場合があるため、直接保存する
+    if (!isAndroid && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
         return;
@@ -566,7 +575,7 @@
     const input = inputs[type];
     if (!input.value) {
       showToast("コピーする内容がありません");
-      return;
+      return false;
     }
     try {
       await navigator.clipboard.writeText(input.value);
@@ -574,10 +583,11 @@
       input.select();
       if (!document.execCommand("copy")) {
         showToast("コピーできません。長押しでコピーしてください");
-        return;
+        return false;
       }
     }
     showToast("コピーしました");
+    return true;
   }
 
   /* ---------- オフライン対応 ---------- */
@@ -614,8 +624,12 @@
   /* ---------- Wi-Fi設定への誘導 ---------- */
 
   function openWifiSettings() {
-    // 画面が切り替わる前にコピーする
-    if (inputs.password.value) copy("password");
+    // 画面が切り替わる前にコピーを始める
+    const copying = inputs.password.value ? copy("password") : false;
+    $("settings-copied").hidden = true;
+    Promise.resolve(copying).then((copied) => {
+      $("settings-copied").hidden = !copied;
+    });
 
     const dialog = $("settings-dialog");
     if (!isAndroid) {
@@ -662,6 +676,7 @@
   const camera = createCamera({ onCapture: useImage });
 
   $("camera-button").addEventListener("click", camera.open);
+  if (isAndroid) $("save-qr-button").textContent = "QRコードを保存";
   // iPhoneは設定画面を開けないため、ボタン名を実際の動きに合わせる
   if (isIos) $("settings-button").textContent = "Wi-Fi設定の開き方を見る";
 
@@ -672,10 +687,13 @@
   });
   $("rotate-button").addEventListener("click", () => {
     rotateSource();
+    resetResult();
     showPreview();
     scan();
   });
-  $("security").addEventListener("change", renderQr);
+  ["security", "hidden-network"].forEach((id) => {
+    $(id).addEventListener("change", renderQr);
+  });
   $("save-qr-button").addEventListener("click", saveQr);
   Object.entries(inputs).forEach(([type, input]) => {
     input.addEventListener("input", () => updateOutputs(type));

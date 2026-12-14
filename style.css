@@ -66,6 +66,7 @@ h3 {
 }
 
 .card {
+  scroll-margin-top: 8px;
   margin-bottom: 16px;
   padding: 16px;
   border-radius: 16px;
@@ -166,6 +167,19 @@ label[for] {
   display: block;
   margin: 12px 0 4px;
   font-weight: 600;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
 }
 
 .field {
@@ -288,16 +302,8 @@ details {
   text-align: left;
 }
 
-#save-qr-button {
-  width: 100%;
-}
-
 ol {
   padding-left: 1.4em;
-}
-
-.card {
-  scroll-margin-top: 8px;
 }
 
 body.has-nav {
@@ -451,6 +457,7 @@ body.camera-open {
   z-index: 20;
   bottom: calc(88px + env(safe-area-inset-bottom));
   left: 50%;
+  width: max-content;
   max-width: 90%;
   padding: 10px 18px;
   transform: translateX(-50%);
@@ -458,5 +465,5 @@ body.camera-open {
   background: #14213d;
   color: #ffffff;
   font-size: 0.9rem;
-  white-space: nowrap;
+  text-align: center;
 }
