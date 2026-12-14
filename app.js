@@ -2,8 +2,13 @@
   "use strict";
 
   const MAX_IMAGE_SIDE = 2000;
-  // 文字の大きさで認識結果が変わるため、2通りの大きさで読み取る
-  const OCR_SIDES = [1000, 1600];
+  // 条件によって認識結果が変わるため、複数の方法で読み取る(先の結果を優先)
+  //   flatten: 明るさのムラや画面のしま模様を除いて白黒にする
+  const OCR_PASSES = [
+    { side: 1000, flatten: true },
+    { side: 700, flatten: true }, // 大きな文字向け
+    { side: 1000, flatten: false }, // 薄い文字向け
+  ];
   const QR_SIDES = [1000, 2000];
   const ANDROID_WIFI_INTENT = "intent:#Intent;action=android.settings.WIFI_SETTINGS;end";
   const CONFUSABLE_GROUPS = ["0OoQD", "1lI|i", "5Ss", "8B", "2Zz", "6Gb", "9gq", "-_"];
@@ -78,49 +83,72 @@
     sourceCanvas = canvas;
   }
 
-  // 切り抜き・拡大・グレースケール化でOCRの精度を上げる
-  function prepareForOcr(area, targetSide) {
+  // 周囲より暗い画素だけを黒にする(影や照明のムラの影響を受けにくい)
+  function flattenGray(gray, width, height) {
+    // 積算表(左上からの合計)を使い、周囲の平均をまとめて計算する
+    const stride = width + 1;
+    const sums = new Float64Array(stride * (height + 1));
+    for (let y = 0; y < height; y++) {
+      let rowSum = 0;
+      for (let x = 0; x < width; x++) {
+        rowSum += gray[y * width + x];
+        sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + rowSum;
+      }
+    }
+    const average = (x, y, radius) => {
+      const left = Math.max(0, x - radius);
+      const top = Math.max(0, y - radius);
+      const right = Math.min(width, x + radius + 1);
+      const bottom = Math.min(height, y + radius + 1);
+      const sum =
+        sums[bottom * stride + right] -
+        sums[top * stride + right] -
+        sums[bottom * stride + left] +
+        sums[top * stride + left];
+      return sum / ((right - left) * (bottom - top));
+    };
+
+    const radius = Math.round(Math.max(width, height) / 40);
+    const result = new Uint8ClampedArray(gray.length);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // 半径1の平均を使い、細かいしま模様をならす
+        result[y * width + x] = average(x, y, 1) < average(x, y, radius) * 0.82 ? 0 : 255;
+      }
+    }
+    return result;
+  }
+
+  // 切り抜き・拡大縮小・グレースケール化でOCRの精度を上げる
+  function prepareForOcr(area, { side, flatten }) {
     const { sx, sy, sw, sh } = cropRect(area);
-    const scale = Math.min(3, targetSide / Math.max(sw, sh));
+    const scale = Math.min(3, side / Math.max(sw, sh));
+    const width = Math.round(sw * scale);
+    const height = Math.round(sh * scale);
     const margin = 20;
 
-    const canvas = createCanvas(
-      Math.round(sw * scale) + margin * 2,
-      Math.round(sh * scale) + margin * 2
-    );
+    const canvas = createCanvas(width + margin * 2, height + margin * 2);
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    context.drawImage(
-      sourceCanvas,
-      sx,
-      sy,
-      sw,
-      sh,
-      margin,
-      margin,
-      canvas.width - margin * 2,
-      canvas.height - margin * 2
-    );
+    context.imageSmoothingQuality = "high"; // 縮小時のしま模様を抑える
+    context.drawImage(sourceCanvas, sx, sy, sw, sh, margin, margin, width, height);
 
-    const inner = context.getImageData(
-      margin,
-      margin,
-      canvas.width - margin * 2,
-      canvas.height - margin * 2
-    );
+    const inner = context.getImageData(margin, margin, width, height);
     const pixels = inner.data;
+    let gray = new Uint8ClampedArray(width * height);
     let total = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-      const gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-      pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
-      total += gray;
+    for (let i = 0; i < gray.length; i++) {
+      const [r, g, b] = pixels.subarray(i * 4, i * 4 + 3);
+      gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      total += gray[i];
     }
 
     // 暗い背景に白文字の場合は反転する
-    if (total / (pixels.length / 4) < 100) {
-      for (let i = 0; i < pixels.length; i += 4) {
-        pixels[i] = pixels[i + 1] = pixels[i + 2] = 255 - pixels[i];
-      }
-    }
+    if (total / gray.length < 100) gray = gray.map((value) => 255 - value);
+    if (flatten) gray = flattenGray(gray, width, height);
+
+    gray.forEach((value, i) => {
+      pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = value;
+    });
 
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -208,13 +236,12 @@
       } else {
         const worker = await getWorker();
         const texts = [];
-        for (const [index, side] of OCR_SIDES.entries()) {
+        for (const [index, pass] of OCR_PASSES.entries()) {
+          ocrStep = `${index + 1}/${OCR_PASSES.length}`;
+          const { data } = await worker.recognize(prepareForOcr(area, pass));
           if (id !== scanId) return; // リセットされた
-          ocrStep = `${index + 1}/${OCR_SIDES.length}`;
-          const { data } = await worker.recognize(prepareForOcr(area, side));
           texts.push(data.text);
         }
-        if (id !== scanId) return;
         showResult(parseWifiText(...texts), keepExisting);
       }
       $("progress-area").hidden = true;
