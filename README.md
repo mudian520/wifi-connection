@@ -16,6 +16,7 @@ iPhone(Safari)と Android(Chrome)に対応しています。
 | `parser.js` | 読み取った文字からWi-Fi名とパスワードを抽出 |
 | `site.webmanifest` | ホーム画面追加用の設定 |
 | `images/` | アイコン |
+| `tests/` | 抽出処理のテスト(公開前に自動実行) |
 
 ## 公開方法(GitHub Pages)
 
@@ -24,6 +25,16 @@ iPhone(Safari)と Android(Chrome)に対応しています。
 3. `main` ブランチを更新すると、`.github/workflows/deploy.yml` が自動で公開する
    (**Actions** 画面の **Run workflow** から手動でも実行できる)
 4. 公開先: <https://mudian520.github.io/wifi-connection/>
+
+## テスト
+
+Node.js 18以降で実行します。
+
+```sh
+node --test tests/*.test.js
+```
+
+`main` への反映時にも自動で実行され、失敗した場合は公開されません。
 
 ## 使用ライブラリ
 
